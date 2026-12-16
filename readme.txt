@@ -4,63 +4,95 @@ Tags:              learndash, course access, lms, permissions, woocommerce
 Requires at least: 6.0
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.1.4
+Stable tag:        1.1.6
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
-Extend and control course access in LearnDash LMS when WooCommerce extension products are purchased.
+Let students buy extra days of LearnDash course access through WooCommerce, and manage every student's expiry date from one dashboard.
 
 == Description ==
 
-**Course Access Extender for LearnDash** solves a common gap in the LearnDash + WooCommerce integration and adds a complete student management dashboard.
+**Course Access Extender for LearnDash** lets your students buy more time on a LearnDash course through WooCommerce. It also gives you a simple dashboard to see who is enrolled, when their access ends, and what they have bought.
 
-> **Disclaimer:** This plugin is an independent third-party tool and is not affiliated with, endorsed by, or sponsored by LearnDash or its parent company. "LearnDash" is a trademark of its respective owner. This plugin is simply designed to be compatible with the LearnDash LMS plugin.
+> **Disclaimer:** This is an independent plugin. It is not affiliated with, endorsed by, or sponsored by LearnDash or its parent company. "LearnDash" is a trademark of its owner. This plugin is simply built to work alongside the LearnDash LMS plugin.
 
-= Core Fix =
+= The problem it solves =
 
-If a student buys a Course Extension product **before** their current access has expired, LearnDash does not extend the access correctly — it either resets or ignores it. This plugin intercepts the order and adds the extension days on top of the existing expiry.
+Out of the box, if a student buys a course extension while their access is still active, LearnDash does not add the new days to the time they have left. Their access is either reset or the purchase is ignored.
 
-**Example:** Student has 30 days left → buys 90-day extension → gets 30 + 90 = 120 more days. ✅
+This plugin fixes that. When the order comes in, it takes the student's current expiry date and adds the extension days on top of it, so nobody loses the days they already paid for.
 
-= Students Dashboard =
+**Example:** A student has 30 days left and buys a 90-day extension. They now have 120 days of access.
 
-A new **Students** tab under WooCommerce → Course Access Extender lets you:
+If the student's access has already run out, they simply get a fresh 90 days starting from the day they buy.
 
-* View all enrolled students with their course, expiry date, days remaining, and status (Active / Expired).
-* Filter by course, status (active/expired), expiry window, enrollment date range, or search by name/email.
+= Students dashboard =
+
+The **Students** tab under WooCommerce > Course Access Extender shows every enrolled student in one table. You can:
+
+* See each student's course, enrollment date, expiry date, days left, and whether their access is Active or Expired.
+* Filter the list by course, status, how soon access expires, or enrollment date, and search by name or email.
 * Sort by student name or expiry date.
-* **Adjust any student's expiry date** directly from the table with a date picker.
-* **View a student's full purchase history** in a modal — showing all course-related orders with dates, products, quantities, totals, and order status.
+* **Change any student's expiry date** right from the table using a date picker.
+* **Open a student's purchase history** in a popup to see all their course orders, including dates, products, quantities, totals, and order status.
 
-= Activity Log =
+= Activity log =
 
-A full audit trail of every access grant, extension, admin adjustment, and profile change with filters for course, action type, keyword search, and date range.
+Every change is recorded: new access, extensions, expiry dates changed by an admin, and enrollment dates edited on a user's profile. You can filter the log by course, action type, keyword, or date range.
 
 = Requirements =
 
-* WordPress 6.0+
-* WooCommerce 7.0+
-* LearnDash LMS 4.0+
-* PHP 7.4+
+* WordPress 6.0 or newer
+* WooCommerce 7.0 or newer
+* LearnDash LMS 4.0 or newer
+* PHP 7.4 or newer
 
 == Installation ==
 
 1. Upload the `course-access-extender-for-learndash` folder to `/wp-content/plugins/`.
-2. Activate through the **Plugins** screen.
-3. Go to **WooCommerce → Course Access Extender → Settings** and configure the extension duration.
-4. Edit your Course Extension WooCommerce product → open the **Course Extension** tab → enable it and select the linked LearnDash course.
+2. Activate the plugin from the **Plugins** screen.
+3. Go to **WooCommerce > Course Access Extender > Settings** and set how many days an extension should add by default.
+4. Edit your extension product in WooCommerce, open the **Course Extension** tab, turn it on, and pick the LearnDash course it should extend. You can also set a custom number of days for that product.
 
 == Frequently Asked Questions ==
 
 = Is this plugin affiliated with LearnDash? =
 
-No. This is an independent plugin built to work with the LearnDash LMS plugin. It is not affiliated with, endorsed by, or sponsored by LearnDash or its parent company.
+No. It is an independent plugin made to work with LearnDash LMS. It is not affiliated with, endorsed by, or sponsored by LearnDash or its parent company.
 
-= What happens if I deactivate the plugin? =
+= What happens if a student buys an extension after their access has expired? =
 
-Your data is preserved. The plugin does not delete any data on deactivation. To remove all data, enable "Delete all data on uninstall" in Settings before deleting the plugin.
+They get a fresh block of access starting on the day of purchase. For example, a 90-day extension bought today gives them 90 days from today.
+
+= Can I sell extensions of different lengths? =
+
+Yes. Each extension product has its own Access Days setting, so you can sell 30-day, 60-day, or 90-day products side by side. If a product has no days set, the default from the Settings tab is used.
+
+= What happens to my data if I deactivate the plugin? =
+
+Nothing is deleted. Your settings and activity log stay in place when you deactivate or update the plugin. If you want everything removed when you delete the plugin, turn on "Delete Data on Uninstall" in the Settings tab first.
 
 == Changelog ==
+
+= 1.1.6 =
+* Fixed: Saving the Settings tab did not save your values. It also reset every setting to 0, which turned off logging and could make an extension add 0 days. Settings now save correctly.
+* Fixed: Sites already affected get their settings restored automatically on update, and a notice asks you to review them.
+* Fixed: A paid extension can no longer add 0 days. If no days are set anywhere, 90 days are used.
+* Fixed: The Course Extension fields on the product screen now show and hide with the checkbox.
+* Fixed: Products and student date changes saved before version 1.1.2 work again, and old orders are never extended twice.
+* Fixed: Days left, Active/Expired status, and dates on the Students tab now follow your site's timezone.
+* Fixed: Setting an expiry date works on sites that use a manual UTC offset, and bad dates show an error instead of failing.
+* Fixed: Activity Log date filters now match the dates shown in the table.
+* Fixed: Sorting or paging the Students table no longer drops the "Expiring within" and enrollment date filters.
+* Fixed: Order links work when WooCommerce High-Performance Order Storage is turned on. The plugin now declares HPOS compatibility.
+* Improved: Purchase history shows each product's own total instead of the whole order total, and includes on-hold orders.
+* Improved: The Settings tab now confirms when your changes are saved.
+* Improved: Updates now run a safe, one-time upgrade step. It only copies or repairs data and never deletes anything.
+
+= 1.1.5 =
+* Changed: The admin tabs are now ordered Students, Activity Log, Settings. The Students tab opens by default.
+* Changed: The Settings link on the Plugins screen now opens the Settings tab directly.
+* Updated: Rewrote the plugin description and FAQ in plainer language.
 
 = 1.1.4 =
 * Fixed: Purchasing a Course Extension after access had already expired granted double the days (e.g. 180 instead of 90) when the product was also linked to the course in LearnDash's WooCommerce settings. The student's pre-purchase expiry is now snapshotted before LearnDash re-enrolls them.

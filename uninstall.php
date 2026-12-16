@@ -12,7 +12,7 @@
  * WordPress configurations).
  *
  * To enable full data removal on delete, go to:
- *   WooCommerce → Course Access Extender → Settings
+ *   WooCommerce > Course Access Extender > Settings
  * and enable "Delete all data on uninstall" before deleting the plugin.
  *
  * @package SKFreelancers\LearnDashCourseExtension
@@ -32,6 +32,15 @@ if ( $cael_delete_data ) {
 		'cael_enable_logging',
 		'cael_log_retention_days',
 		'cael_delete_data_on_uninstall',
+		'cael_db_version',
+		'cael_upgrade_lock',
+		'cael_settings_repaired_notice',
+		'cael_legacy_logs_migrated',
+		// Pre-1.1.2 option names.
+		'ldce_extension_days',
+		'ldce_enable_logging',
+		'ldce_log_retention_days',
+		'ldce_delete_data_on_uninstall',
 	);
 	foreach ( $cael_options as $cael_option ) {
 		delete_option( $cael_option );
@@ -42,5 +51,6 @@ if ( $cael_delete_data ) {
 	CAEL_Logger::drop_table();
 }
 
-// Always clear the cron event — it has no data value.
+// Always clear the cron events. They hold no data.
 wp_clear_scheduled_hook( 'cael_cleanup_logs' );
+wp_clear_scheduled_hook( 'ldce_cleanup_logs' );

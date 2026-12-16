@@ -1,9 +1,9 @@
 /**
- * Course Access Extender for LearnDash — Product Settings JS
+ * Course Access Extender for LearnDash: Product Settings JS
  *
- * Toggles visibility of the Course Extension fields (course select +
- * access days input) on the WooCommerce product edit screen based on
- * whether the "Course Extension Product" checkbox is checked.
+ * Shows the Course Extension fields (course select + access days input)
+ * on the WooCommerce product edit screen only when the
+ * "Course Extension Product" checkbox is ticked.
  *
  * Loaded only on product edit screens via wp_enqueue_script().
  *
@@ -14,14 +14,14 @@
 ( function ( $ ) {
 	'use strict';
 
-	function ldceToggleCourseExtensionFields() {
-		var isChecked = $( '#_ldce_is_course_extension' ).is( ':checked' );
-		$( '._ldce_linked_course_id_field, ._ldce_access_days_field' ).toggle( isChecked );
+	function caelToggleCourseExtensionFields() {
+		var isChecked = $( '#_cael_is_course_extension' ).is( ':checked' );
+		$( '._cael_linked_course_id_field, ._cael_access_days_field' ).toggle( isChecked );
 	}
 
 	$( function () {
-		ldceToggleCourseExtensionFields();
-		$( '#_ldce_is_course_extension' ).on( 'change', ldceToggleCourseExtensionFields );
+		caelToggleCourseExtensionFields();
+		$( document ).on( 'change', '#_cael_is_course_extension', caelToggleCourseExtensionFields );
 	} );
 
 }( jQuery ) );

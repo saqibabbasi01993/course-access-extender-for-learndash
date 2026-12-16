@@ -2,10 +2,10 @@
 /**
  * Admin Page Class
  *
- * Renders the plugin admin area with four tabs:
- *  1. Settings
- *  2. Students  ← NEW: enrollment list, expiry management, purchase history modal
- *  3. Activity Log
+ * Renders the plugin admin area with three tabs (in display order):
+ *  1. Students     (default) enrollment list, expiry management, purchase history modal
+ *  2. Activity Log
+ *  3. Settings
  *
  * @package SKFreelancers\LearnDashCourseExtension
  * @since   1.0.0
@@ -42,6 +42,9 @@ class CAEL_Admin {
 
 		// AJAX: fetch purchase history for a student.
 		add_action( 'wp_ajax_cael_get_purchase_history', array( $this, 'ajax_get_purchase_history' ) );
+
+		// One-time notice after the upgrade routine repaired zeroed settings.
+		add_action( 'admin_notices', array( $this, 'maybe_show_repaired_notice' ) );
 	}
 
 	// -------------------------------------------------------------------------
@@ -63,10 +66,10 @@ class CAEL_Admin {
 	/** Register Settings API fields. */
 	public function register_settings() {
 		$settings = array(
-			'cael_extension_days'          => array( 'type' => 'integer', 'default' => 90,    'sanitize_callback' => 'absint' ),
-			'cael_enable_logging'          => array( 'type' => 'integer', 'default' => 1,     'sanitize_callback' => 'absint' ),
-			'cael_log_retention_days'      => array( 'type' => 'integer', 'default' => 30,    'sanitize_callback' => 'absint' ),
-			'cael_delete_data_on_uninstall'=> array( 'type' => 'integer', 'default' => 0,     'sanitize_callback' => 'absint' ),
+			'cael_extension_days'           => array( 'type' => 'integer', 'default' => 90, 'sanitize_callback' => array( $this, 'sanitize_extension_days' ) ),
+			'cael_enable_logging'           => array( 'type' => 'integer', 'default' => 1,  'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ),
+			'cael_log_retention_days'       => array( 'type' => 'integer', 'default' => 30, 'sanitize_callback' => array( $this, 'sanitize_retention_days' ) ),
+			'cael_delete_data_on_uninstall' => array( 'type' => 'integer', 'default' => 0,  'sanitize_callback' => array( $this, 'sanitize_checkbox' ) ),
 		);
 
 		foreach ( $settings as $key => $args ) {
@@ -81,29 +84,67 @@ class CAEL_Admin {
 		add_settings_field( 'cael_delete_data_on_uninstall', __( 'Delete Data on Uninstall', 'course-access-extender-for-learndash' ), array( $this, 'field_delete_on_uninstall' ), 'cael-settings', 'cael_general' );
 	}
 
+	/**
+	 * Sanitize extension days: 1 to 3650. An empty or out-of-range value
+	 * keeps the current setting instead of saving 0 (0 would let a paid
+	 * extension add no days).
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return int
+	 */
+	public function sanitize_extension_days( $value ) {
+		$value = absint( $value );
+		if ( $value >= 1 && $value <= 3650 ) {
+			return $value;
+		}
+		$current = absint( get_option( 'cael_extension_days', 90 ) );
+		return $current ? $current : 90;
+	}
+
+	/**
+	 * Sanitize log retention days: 0 (keep forever) to 365.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return int
+	 */
+	public function sanitize_retention_days( $value ) {
+		return min( 365, absint( $value ) );
+	}
+
+	/**
+	 * Sanitize a checkbox: unchecked boxes are not posted at all, so
+	 * anything other than a truthy value means "off".
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return int 1 or 0.
+	 */
+	public function sanitize_checkbox( $value ) {
+		return empty( $value ) ? 0 : 1;
+	}
+
 	/** Field: extension days. */
 	public function field_extension_days() {
 		$v = absint( get_option( 'cael_extension_days', 90 ) );
-		printf( '<input type="number" name="ldce_extension_days" value="%d" min="1" max="3650" class="small-text"><p class="description">%s</p>', esc_attr( $v ), esc_html__( 'Days of access added per Course Extension purchase.', 'course-access-extender-for-learndash' ) );
+		printf( '<input type="number" name="cael_extension_days" value="%d" min="1" max="3650" class="small-text"><p class="description">%s</p>', esc_attr( $v ), esc_html__( 'Days of access added per Course Extension purchase.', 'course-access-extender-for-learndash' ) );
 	}
 
 	/** Field: enable logging. */
 	public function field_enable_logging() {
 		$v = get_option( 'cael_enable_logging', 1 );
-		printf( '<label><input type="checkbox" name="ldce_enable_logging" value="1" %s> %s</label><p class="description">%s</p>', checked( 1, $v, false ), esc_html__( 'Enabled', 'course-access-extender-for-learndash' ), esc_html__( 'Log all access extension events to the Activity Log tab.', 'course-access-extender-for-learndash' ) );
+		printf( '<label><input type="checkbox" name="cael_enable_logging" value="1" %s> %s</label><p class="description">%s</p>', checked( 1, $v, false ), esc_html__( 'Enabled', 'course-access-extender-for-learndash' ), esc_html__( 'Log all access extension events to the Activity Log tab.', 'course-access-extender-for-learndash' ) );
 	}
 
 	/** Field: log retention. */
 	public function field_log_retention() {
 		$v = absint( get_option( 'cael_log_retention_days', 30 ) );
-		printf( '<input type="number" name="ldce_log_retention_days" value="%d" min="0" max="365" class="small-text"><p class="description">%s</p>', esc_attr( $v ), esc_html__( 'Entries older than this are auto-deleted. Use 0 to keep forever.', 'course-access-extender-for-learndash' ) );
+		printf( '<input type="number" name="cael_log_retention_days" value="%d" min="0" max="365" class="small-text"><p class="description">%s</p>', esc_attr( $v ), esc_html__( 'Entries older than this are auto-deleted. Use 0 to keep forever.', 'course-access-extender-for-learndash' ) );
 	}
 
 	/** Field: delete data on uninstall. */
 	public function field_delete_on_uninstall() {
 		$v = get_option( 'cael_delete_data_on_uninstall', 0 );
 		printf(
-			'<label><input type="checkbox" name="ldce_delete_data_on_uninstall" value="1" %s> %s</label><p class="description">%s</p>',
+			'<label><input type="checkbox" name="cael_delete_data_on_uninstall" value="1" %s> %s</label><p class="description">%s</p>',
 			checked( 1, $v, false ),
 			esc_html__( 'Enabled', 'course-access-extender-for-learndash' ),
 			esc_html__( 'When checked, deleting this plugin will permanently remove all log entries and plugin settings. Leave unchecked to preserve data across plugin updates and reinstalls.', 'course-access-extender-for-learndash' )
@@ -124,8 +165,8 @@ class CAEL_Admin {
 			return;
 		}
 
-		wp_enqueue_style( 'cael-admin', CAEL_PLUGIN_URL . 'admin/css/admin.css', array(), CAEL_VERSION . '.2' );
-		wp_enqueue_script( 'cael-admin', CAEL_PLUGIN_URL . 'admin/js/admin.js', array( 'jquery' ), CAEL_VERSION . '.2', true );
+		wp_enqueue_style( 'cael-admin', CAEL_PLUGIN_URL . 'admin/css/admin.css', array(), CAEL_VERSION );
+		wp_enqueue_script( 'cael-admin', CAEL_PLUGIN_URL . 'admin/js/admin.js', array( 'jquery' ), CAEL_VERSION, true );
 
 		wp_localize_script(
 			'cael-admin',
@@ -159,13 +200,17 @@ class CAEL_Admin {
 			wp_die( esc_html__( 'Permission denied.', 'course-access-extender-for-learndash' ) );
 		}
 
-		$active_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'settings'; // phpcs:ignore WordPress.Security.NonceVerification
-
+		// Tab order as shown in the nav. The first tab is the default landing tab.
 		$tabs = array(
-			'settings' => __( 'Settings', 'course-access-extender-for-learndash' ),
 			'students' => __( 'Students', 'course-access-extender-for-learndash' ),
 			'logs'     => __( 'Activity Log', 'course-access-extender-for-learndash' ),
+			'settings' => __( 'Settings', 'course-access-extender-for-learndash' ),
 		);
+
+		$active_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'students'; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! array_key_exists( $active_tab, $tabs ) ) {
+			$active_tab = 'students';
+		}
 		?>
 		<div class="wrap ldce-wrap">
 			<h1><?php esc_html_e( 'Course Access Extender for LearnDash', 'course-access-extender-for-learndash' ); ?></h1>
@@ -183,14 +228,15 @@ class CAEL_Admin {
 			<div class="ldce-tab-content">
 				<?php
 				switch ( $active_tab ) {
-					case 'students':
-						$this->render_students_tab();
-						break;
 					case 'logs':
 						$this->render_logs_tab();
 						break;
-					default:
+					case 'settings':
 						$this->render_settings_tab();
+						break;
+					case 'students':
+					default:
+						$this->render_students_tab();
 						break;
 				}
 				?>
@@ -212,6 +258,12 @@ class CAEL_Admin {
 
 	/** Render the settings tab. */
 	private function render_settings_tab() {
+		// This page is not under Settings, so WordPress does not print the
+		// "Settings saved." notice for us.
+		settings_errors();
+
+		// The admin has now seen the Settings tab; retire the repair notice.
+		delete_option( 'cael_settings_repaired_notice' );
 		?>
 		<form method="post" action="options.php">
 			<?php
@@ -352,9 +404,18 @@ class CAEL_Admin {
 
 			<!-- Sort helpers -->
 			<?php
-			$sort_url = function( $col ) use ( $base_url, $course_filter, $status_filter, $search, $orderby, $order ) {
+			// Every active filter, so sorting and paging never drop them.
+			$filter_args = array(
+				'ldce_course'        => $course_filter,
+				'ldce_status'        => $status_filter,
+				'ldce_search'        => rawurlencode( $search ),
+				'ldce_expiry_within' => $expiry_within,
+				'ldce_enrolled_from' => $enrolled_from,
+				'ldce_enrolled_to'   => $enrolled_to,
+			);
+			$sort_url = function( $col ) use ( $base_url, $filter_args, $orderby, $order ) {
 				$new_order = ( $orderby === $col && 'ASC' === $order ) ? 'desc' : 'asc';
-				return add_query_arg( array( 'ldce_course' => $course_filter, 'ldce_status' => $status_filter, 'ldce_search' => $search, 'ldce_orderby' => $col, 'ldce_order' => $new_order ), $base_url );
+				return add_query_arg( array_merge( $filter_args, array( 'ldce_orderby' => $col, 'ldce_order' => $new_order ) ), $base_url );
 			};
 			$sort_arrow = function( $col ) use ( $orderby, $order ) {
 				if ( $orderby !== $col ) return '';
@@ -447,7 +508,7 @@ class CAEL_Admin {
 										type="date"
 										class="ldce-date-picker"
 										value="<?php echo esc_attr( $student['expiry_date'] ); ?>"
-										min="<?php echo esc_attr( gmdate( 'Y-m-d' ) ); ?>"
+										min="<?php echo esc_attr( wp_date( 'Y-m-d' ) ); ?>"
 										data-user-id="<?php echo esc_attr( $student['user_id'] ); ?>"
 										data-course-id="<?php echo esc_attr( $student['course_id'] ); ?>"
 									>
@@ -485,7 +546,7 @@ class CAEL_Admin {
 					<div class="tablenav-pages">
 						<?php
 						echo wp_kses_post( paginate_links( array(
-							'base'      => add_query_arg( array( 'ldce_course' => $course_filter, 'ldce_status' => $status_filter, 'ldce_search' => urlencode( $search ), 'ldce_orderby' => $orderby, 'ldce_order' => strtolower( $order ), 'ldce_paged' => '%#%' ), $base_url ),
+							'base'      => add_query_arg( array_merge( $filter_args, array( 'ldce_orderby' => $orderby, 'ldce_order' => strtolower( $order ), 'ldce_paged' => '%#%' ) ), $base_url ),
 							'format'    => '',
 							'current'   => $paged,
 							'total'     => $total_pages,
@@ -628,7 +689,8 @@ class CAEL_Admin {
 			'granted'         => __( 'Granted (purchase)', 'course-access-extender-for-learndash' ),
 			'admin_adjusted'  => __( 'Admin Adjusted', 'course-access-extender-for-learndash' ),
 			'profile_updated' => __( 'Profile Updated', 'course-access-extender-for-learndash' ),
-			'skipped'         => __( 'Skipped', 'course-access-extender-for-learndash' ),
+			'skipped'           => __( 'Skipped', 'course-access-extender-for-learndash' ),
+			'settings_repaired' => __( 'Settings Repaired', 'course-access-extender-for-learndash' ),
 		);
 
 		// Handle clear logs POST.
@@ -759,7 +821,7 @@ class CAEL_Admin {
 				<tbody>
 					<?php foreach ( $items as $row ) : ?>
 						<tr>
-							<td class="ldce-log-date"><?php echo esc_html( wp_date( 'M j, Y g:i a', strtotime( $row->created_at ) ) ); ?></td>
+							<td class="ldce-log-date"><?php echo esc_html( wp_date( 'M j, Y g:i a', strtotime( $row->created_at . ' UTC' ) ) ); ?></td>
 							<td>
 								<?php
 								if ( $row->user_id ) {
@@ -781,7 +843,7 @@ class CAEL_Admin {
 							</td>
 							<td>
 								<?php if ( $row->order_id ) : ?>
-									<a href="<?php echo esc_url( admin_url( 'post.php?post=' . absint( $row->order_id ) . '&action=edit' ) ); ?>" target="_blank">
+									<a href="<?php echo esc_url( $this->get_order_edit_url( $row->order_id ) ); ?>" target="_blank">
 										#<?php echo absint( $row->order_id ); ?>
 									</a>
 								<?php else : ?>
@@ -844,13 +906,48 @@ class CAEL_Admin {
 	// -------------------------------------------------------------------------
 
 	/**
+	 * Edit-screen URL for an order, correct with or without HPOS.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return string
+	 */
+	private function get_order_edit_url( $order_id ) {
+		$order = wc_get_order( absint( $order_id ) );
+		if ( $order && method_exists( $order, 'get_edit_order_url' ) ) {
+			return $order->get_edit_order_url();
+		}
+		return admin_url( 'post.php?post=' . absint( $order_id ) . '&action=edit' );
+	}
+
+	/**
+	 * Tell admins once that zeroed settings were restored by the upgrade.
+	 * Cleared when they open the Settings tab.
+	 */
+	public function maybe_show_repaired_notice() {
+		if ( ! get_option( 'cael_settings_repaired_notice' ) || ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification
+		if ( isset( $_GET['page'], $_GET['tab'] ) && 'cael-settings' === $_GET['page'] && 'settings' === $_GET['tab'] ) {
+			return;
+		}
+		printf(
+			'<div class="notice notice-warning"><p><strong>%1$s</strong> %2$s <a href="%3$s">%4$s</a></p></div>',
+			esc_html__( 'Course Access Extender:', 'course-access-extender-for-learndash' ),
+			esc_html__( 'A bug in an earlier version reset your settings to 0 when they were saved. We restored them automatically. Please take a quick look to confirm they are right.', 'course-access-extender-for-learndash' ),
+			esc_url( admin_url( 'admin.php?page=cael-settings&tab=settings' ) ),
+			esc_html__( 'Review settings', 'course-access-extender-for-learndash' )
+		);
+	}
+
+	/**
 	 * Add Settings link to the plugins list table.
 	 *
 	 * @param array $links Existing links.
 	 * @return array
 	 */
 	public function add_action_links( $links ) {
-		array_unshift( $links, sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=cael-settings' ) ), esc_html__( 'Settings', 'course-access-extender-for-learndash' ) ) );
+		array_unshift( $links, sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=cael-settings&tab=settings' ) ), esc_html__( 'Settings', 'course-access-extender-for-learndash' ) ) );
 		return $links;
 	}
 }

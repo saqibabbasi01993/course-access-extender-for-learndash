@@ -256,3 +256,6 @@ body.ldce-modal-open { overflow: hidden; }
 .ldce-badge--profile_updated { background: #e0f2fe; color: #0369a1; }
 /* Action badge: admin adjusted — underscores replaced with spaces in display */
 .ldce-badge--admin { background: #ede9fe; color: #5b21b6; }
+
+/* Settings repaired by the 1.1.6 upgrade */
+.ldce-badge--settings_repaired { background: #fef3c7; color: #92400e; }

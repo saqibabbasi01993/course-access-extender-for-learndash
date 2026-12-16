@@ -62,14 +62,17 @@ class CAEL_Students {
 			return array( 'items' => array(), 'total' => 0 );
 		}
 
-		$now      = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
+		// Real Unix time: expiry timestamps are stored in UTC.
+		$now      = time();
 		$extender = CAEL_Access_Extender::get_instance();
 		$rows     = array();
 		$seen     = array(); // user_id+course_id combo to avoid duplicates.
 
 		foreach ( $course_ids as $course_id ) {
-			// get_course_users() returns an array of WP_User objects.
-			$users = learndash_get_course_users_access_from_meta( $course_id );
+			// LearnDash helper returns user IDs enrolled via access_from meta.
+			$users = function_exists( 'learndash_get_course_users_access_from_meta' )
+				? learndash_get_course_users_access_from_meta( $course_id )
+				: array();
 
 			if ( empty( $users ) || ! is_array( $users ) ) {
 				// Fallback: query user meta directly.
@@ -133,17 +136,14 @@ class CAEL_Students {
 				}
 				$enrolled_ts = $enrolled_ts ? absint( $enrolled_ts ) : 0;
 
-				if ( $args['enrolled_from'] ) {
-					$from_ts = strtotime( sanitize_text_field( $args['enrolled_from'] ) . ' 00:00:00' );
-					if ( ! $enrolled_ts || $enrolled_ts < $from_ts ) {
-						continue;
-					}
+				// Date filters are in the site timezone, like the dates shown in the table.
+				$from_ts = $args['enrolled_from'] ? self::local_date_to_timestamp( $args['enrolled_from'], '00:00:00' ) : 0;
+				$to_ts   = $args['enrolled_to'] ? self::local_date_to_timestamp( $args['enrolled_to'], '23:59:59' ) : 0;
+				if ( $from_ts && ( ! $enrolled_ts || $enrolled_ts < $from_ts ) ) {
+					continue;
 				}
-				if ( $args['enrolled_to'] ) {
-					$to_ts = strtotime( sanitize_text_field( $args['enrolled_to'] ) . ' 23:59:59' );
-					if ( ! $enrolled_ts || $enrolled_ts > $to_ts ) {
-						continue;
-					}
+				if ( $to_ts && ( ! $enrolled_ts || $enrolled_ts > $to_ts ) ) {
+					continue;
 				}
 
 				$days_left = ( $expiry && ! $no_expiry_set ) ? (int) ceil( ( $expiry - $now ) / DAY_IN_SECONDS ) : null;
@@ -154,8 +154,8 @@ class CAEL_Students {
 					'display_name' => $user->display_name,
 					'email'        => $user->user_email,
 					'expiry'       => $no_expiry_set ? 0 : $expiry,
-					'expiry_date'  => ( $expiry && ! $no_expiry_set ) ? gmdate( 'Y-m-d', $expiry ) : '',
-					'expiry_f'     => $no_expiry_set ? __( 'No expiry', 'course-access-extender-for-learndash' ) : ( $expiry ? gmdate( 'M j, Y', $expiry ) : __( 'No expiry', 'course-access-extender-for-learndash' ) ),
+					'expiry_date'  => ( $expiry && ! $no_expiry_set ) ? wp_date( 'Y-m-d', $expiry ) : '',
+					'expiry_f'     => $no_expiry_set ? __( 'No expiry', 'course-access-extender-for-learndash' ) : ( $expiry ? wp_date( 'M j, Y', $expiry ) : __( 'No expiry', 'course-access-extender-for-learndash' ) ),
 					'days_left'    => $days_left,
 					'is_active'    => $no_expiry_set || ( $expiry && $expiry > $now ),
 					'course_title' => get_the_title( $course_id ),
@@ -169,7 +169,7 @@ class CAEL_Students {
 			function ( $a, $b ) use ( $args ) {
 				$dir = 'ASC' === strtoupper( $args['order'] ) ? 1 : -1;
 				if ( 'expiry' === $args['orderby'] ) {
-					return $dir * ( ( isset( $a['expiry'] ) ? $a['expiry'] : 0 ) - ( isset( $b['expiry'] ) ? $b['expiry'] : 0 ) );
+					return $dir * ( (int) $a['expiry'] <=> (int) $b['expiry'] );
 				}
 				return $dir * strcasecmp( $a['display_name'], $b['display_name'] );
 			}
@@ -180,6 +180,20 @@ class CAEL_Students {
 		$items  = array_slice( $rows, $offset, absint( $args['per_page'] ) );
 
 		return array( 'items' => $items, 'total' => $total );
+	}
+
+	/**
+	 * Convert a YYYY-MM-DD date in the site timezone to a Unix timestamp.
+	 *
+	 * @since 1.1.6
+	 * @param string $date Date string.
+	 * @param string $time Time of day (H:i:s).
+	 * @return int Timestamp, or 0 if the date is invalid.
+	 */
+	private static function local_date_to_timestamp( $date, $time ) {
+		$date = sanitize_text_field( $date );
+		$dt   = DateTime::createFromFormat( '!Y-m-d H:i:s', $date . ' ' . $time, wp_timezone() );
+		return ( $dt && $dt->format( 'Y-m-d' ) === $date ) ? $dt->getTimestamp() : 0;
 	}
 
 	/**
@@ -200,11 +214,13 @@ class CAEL_Students {
 		if ( empty( $users ) ) {
 			// Broader fallback using _sfwd-course_progress.
 			global $wpdb;
+			// The progress array is serialized with integer course IDs as keys
+			// (e.g. i:123;a:...), so match that pattern rather than a quoted string.
 			$users = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->prepare(
 					"SELECT DISTINCT user_id FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value LIKE %s",
 					'_sfwd-course_progress',
-					'%"' . $course_id . '"%'
+					'%' . $wpdb->esc_like( 'i:' . absint( $course_id ) . ';a:' ) . '%'
 				)
 			);
 		}
@@ -228,7 +244,7 @@ class CAEL_Students {
 		$orders = wc_get_orders(
 			array(
 				'customer_id' => absint( $user_id ),
-				'status'      => array( 'completed', 'processing', 'refunded', 'pending' ),
+				'status'      => array( 'completed', 'processing', 'on-hold', 'refunded', 'pending' ),
 				'limit'       => -1,
 				'orderby'     => 'date',
 				'order'       => 'DESC',
@@ -242,8 +258,8 @@ class CAEL_Students {
 				$product_id = $item->get_product_id();
 
 				// Is this product a Course Extension (our plugin's flag)?
-				$is_extension     = 'yes' === get_post_meta( $product_id, '_cael_is_course_extension', true );
-				$linked_course_id = absint( get_post_meta( $product_id, '_cael_linked_course_id', true ) );
+				$is_extension     = CAEL_Access_Extender::is_extension_product( $product_id );
+				$linked_course_id = CAEL_Access_Extender::get_linked_course_id( $product_id );
 
 				// Detect the LearnDash course linked to this product.
 				// LD stores this differently across versions — check all known meta keys.
@@ -270,13 +286,14 @@ class CAEL_Students {
 
 				$history[] = array(
 					'order_id'     => $order->get_id(),
-					'order_url'    => admin_url( 'post.php?post=' . $order->get_id() . '&action=edit' ),
+					'order_url'    => $order->get_edit_order_url(), // Works with and without HPOS.
 					'date'         => $order->get_date_created() ? $order->get_date_created()->date( 'M j, Y' ) : '—',
 					'date_raw'     => $order->get_date_created() ? $order->get_date_created()->getTimestamp() : 0,
 					'product_name' => $item->get_name(),
 					'product_id'   => $product_id,
 					'qty'          => $item->get_quantity(),
-					'total'        => wc_price( $order->get_total() ),
+					// This row is one line item, so show that item's total (incl. tax), not the whole order.
+					'total'        => wc_price( (float) $item->get_total() + (float) $item->get_total_tax(), array( 'currency' => $order->get_currency() ) ),
 					'status'       => $order->get_status(),
 					'status_label' => wc_get_order_status_name( $order->get_status() ),
 					'is_extension' => $is_extension,

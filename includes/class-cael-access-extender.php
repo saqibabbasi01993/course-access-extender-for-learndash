@@ -18,9 +18,6 @@ class CAEL_Access_Extender {
 	/** @var CAEL_Access_Extender|null */
 	private static $instance = null;
 
-	/** @var int Global fallback days per extension purchase. */
-	private $extension_days;
-
 	/**
 	 * Flag set to true while write_expiry_to_learndash() is running.
 	 * Prevents sync_on_learndash_enrollment_date_change() from treating
@@ -61,8 +58,6 @@ class CAEL_Access_Extender {
 	}
 
 	private function __construct() {
-		$this->extension_days = absint( get_option( 'cael_extension_days', 90 ) );
-
 		add_action( 'woocommerce_order_status_completed', array( $this, 'process_order' ), 20, 1 );
 		add_action( 'woocommerce_payment_complete', array( $this, 'maybe_process_on_payment' ), 20, 1 );
 
@@ -229,7 +224,7 @@ class CAEL_Access_Extender {
 			return;
 		}
 
-		if ( $order->get_meta( '_cael_processed', true ) ) {
+		if ( self::order_already_processed( $order ) ) {
 			return;
 		}
 
@@ -242,25 +237,21 @@ class CAEL_Access_Extender {
 		$extended = false;
 
 		foreach ( $order->get_items() as $item ) {
-			$product_id   = $item->get_product_id();
-			$is_extension = get_post_meta( $product_id, '_cael_is_course_extension', true );
+			$product_id = $item->get_product_id();
 
-			if ( 'yes' !== $is_extension ) {
+			if ( ! self::is_extension_product( $product_id ) ) {
 				continue;
 			}
 
-			$linked_course_id = $this->get_linked_course_id( $product_id );
+			$linked_course_id = self::get_linked_course_id( $product_id );
 
 			if ( ! $linked_course_id ) {
 				CAEL_Logger::log( $user_id, $order_id, $product_id, 'skipped', __( 'No linked course configured on product.', 'course-access-extender-for-learndash' ) );
 				continue;
 			}
 
-			// Per-product days override; falls back to global setting.
-			$product_days = absint( get_post_meta( $product_id, '_cael_access_days', true ) );
-			if ( ! $product_days ) {
-				$product_days = $this->extension_days;
-			}
+			// Per-product days override; falls back to global setting (never 0).
+			$product_days = self::get_product_access_days( $product_id );
 
 			$quantity    = max( 1, absint( $item->get_quantity() ) );
 			$days_to_add = $product_days * $quantity;
@@ -294,7 +285,7 @@ class CAEL_Access_Extender {
 	 */
 	public function snapshot_pre_purchase_expiry( $order_or_id ) {
 		$order = $order_or_id instanceof WC_Order ? $order_or_id : wc_get_order( $order_or_id );
-		if ( ! $order instanceof WC_Order || $order->get_meta( '_cael_processed', true ) ) {
+		if ( ! $order instanceof WC_Order || self::order_already_processed( $order ) ) {
 			return;
 		}
 
@@ -306,11 +297,11 @@ class CAEL_Access_Extender {
 		$changed = false;
 		foreach ( $order->get_items() as $item ) {
 			$product_id = $item->get_product_id();
-			if ( 'yes' !== get_post_meta( $product_id, '_cael_is_course_extension', true ) ) {
+			if ( ! self::is_extension_product( $product_id ) ) {
 				continue;
 			}
 
-			$course_id = $this->get_linked_course_id( $product_id );
+			$course_id = self::get_linked_course_id( $product_id );
 			$key       = self::PRE_PURCHASE_EXPIRY_META_PREFIX . $course_id;
 			if ( ! $course_id || $order->meta_exists( $key ) ) {
 				continue;
@@ -328,13 +319,63 @@ class CAEL_Access_Extender {
 	}
 
 	/**
+	 * Has this order already been processed (by this or the pre-1.1.2 plugin)?
+	 *
+	 * @since 1.1.6
+	 * @param WC_Order $order Order.
+	 * @return bool
+	 */
+	private static function order_already_processed( $order ) {
+		return (bool) ( $order->get_meta( '_cael_processed', true ) || $order->get_meta( '_ldce_processed', true ) );
+	}
+
+	/**
+	 * Is the product flagged as a Course Extension?
+	 *
+	 * Falls back to the pre-1.1.2 _ldce_ key for products that were never
+	 * re-saved after the rename.
+	 *
+	 * @since 1.1.6
+	 * @param int $product_id Product ID.
+	 * @return bool
+	 */
+	public static function is_extension_product( $product_id ) {
+		if ( metadata_exists( 'post', $product_id, '_cael_is_course_extension' ) ) {
+			return 'yes' === get_post_meta( $product_id, '_cael_is_course_extension', true );
+		}
+		return 'yes' === get_post_meta( $product_id, '_ldce_is_course_extension', true );
+	}
+
+	/**
+	 * Days of access one unit of this product grants.
+	 *
+	 * Order of preference: product setting, legacy product setting,
+	 * global setting, 90. Never returns 0, so a paid extension can never
+	 * add zero days.
+	 *
+	 * @since 1.1.6
+	 * @param int $product_id Product ID.
+	 * @return int
+	 */
+	public static function get_product_access_days( $product_id ) {
+		$days = absint( get_post_meta( $product_id, '_cael_access_days', true ) );
+		if ( ! $days ) {
+			$days = absint( get_post_meta( $product_id, '_ldce_access_days', true ) );
+		}
+		if ( ! $days ) {
+			$days = absint( get_option( 'cael_extension_days', 90 ) );
+		}
+		return $days ? $days : 90;
+	}
+
+	/**
 	 * Resolve the LearnDash course linked to an extension product.
 	 *
 	 * @since 1.1.4
 	 * @param int $product_id Product ID.
 	 * @return int Course ID or 0.
 	 */
-	private function get_linked_course_id( $product_id ) {
+	public static function get_linked_course_id( $product_id ) {
 		$linked_course_id = absint( get_post_meta( $product_id, '_cael_linked_course_id', true ) );
 
 		// Migration fallback: support products saved under the old _ldce_ prefix before v1.1.2.
@@ -493,11 +534,11 @@ class CAEL_Access_Extender {
 			return;
 		}
 
-		// Parse date at end of chosen day in site timezone.
-		$tz_string = get_option( 'timezone_string' );
-		$tz        = $tz_string ? new DateTimeZone( $tz_string ) : new DateTimeZone( 'UTC' );
-		$dt        = new DateTime( $new_date . ' 23:59:59', $tz );
-		$timestamp = $dt->getTimestamp();
+		// Parse the date as the end of that day in the site timezone.
+		// wp_timezone() covers both named zones and manual UTC offsets.
+		// createFromFormat() returns false on bad input instead of throwing.
+		$dt        = DateTime::createFromFormat( '!Y-m-d H:i:s', $new_date . ' 23:59:59', wp_timezone() );
+		$timestamp = ( $dt && $dt->format( 'Y-m-d' ) === $new_date ) ? $dt->getTimestamp() : 0;
 
 		if ( ! $timestamp ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid date format.', 'course-access-extender-for-learndash' ) ) );
@@ -536,8 +577,8 @@ class CAEL_Access_Extender {
 
 		$this->flush_cache( $user_id, $course_id );
 
-		// Recalculate for JS row update.
-		$now       = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
+		// Recalculate for JS row update (real Unix time, same as the stored expiry).
+		$now       = time();
 		$days_left = (int) ceil( ( $timestamp - $now ) / DAY_IN_SECONDS );
 		$is_active = $timestamp > $now;
 
@@ -656,10 +697,25 @@ class CAEL_Access_Extender {
 	 * @param int $new_expiry Target expiry Unix timestamp.
 	 */
 	private function write_expiry_to_learndash( $user_id, $course_id, $new_expiry ) {
-		global $wpdb;
-
 		// Set flag so our meta update hooks know this write is internal.
+		// try/finally guarantees the flag is cleared even if LearnDash throws.
 		$this->writing_learndash_expiry = true;
+		try {
+			$this->do_write_expiry_to_learndash( $user_id, $course_id, $new_expiry );
+		} finally {
+			$this->writing_learndash_expiry = false;
+		}
+	}
+
+	/**
+	 * Performs the writes for write_expiry_to_learndash().
+	 *
+	 * @param int $user_id    User ID.
+	 * @param int $course_id  Course ID.
+	 * @param int $new_expiry Target expiry Unix timestamp.
+	 */
+	private function do_write_expiry_to_learndash( $user_id, $course_id, $new_expiry ) {
+		global $wpdb;
 
 		$expire_days = absint( learndash_get_setting( $course_id, 'expire_access_days' ) );
 		if ( ! $expire_days ) {
@@ -714,8 +770,8 @@ class CAEL_Access_Extender {
 					array( '%d', '%d', '%s' )
 				);
 			} else {
-				// Insert minimal access row if none exists.
-				$now = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
+				// Insert minimal access row if none exists. LearnDash stores real Unix time.
+				$now = time();
 				$wpdb->insert(
 					$table,
 					array(
@@ -749,9 +805,6 @@ class CAEL_Access_Extender {
 		}
 
 		$this->flush_cache( $user_id, $course_id );
-
-		// Clear flag — subsequent meta writes from other sources should be tracked.
-		$this->writing_learndash_expiry = false;
 	}
 
 	/**
@@ -761,8 +814,15 @@ class CAEL_Access_Extender {
 	 * @param int $course_id Course ID.
 	 */
 	private function ensure_enrollment( $user_id, $course_id ) {
-		if ( function_exists( 'ld_update_course_access' ) ) {
+		if ( ! function_exists( 'ld_update_course_access' ) ) {
+			return;
+		}
+		// Internal write: must not be mistaken for a profile edit by the sync hook.
+		$this->writing_learndash_expiry = true;
+		try {
 			ld_update_course_access( $user_id, $course_id, false );
+		} finally {
+			$this->writing_learndash_expiry = false;
 		}
 	}
 

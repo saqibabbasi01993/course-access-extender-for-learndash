@@ -71,8 +71,19 @@ class CAEL_Product_Settings {
 			$linked_course = absint( get_post_meta( $post->ID, '_ldce_linked_course_id', true ) );
 		}
 
-		$saved_days  = get_post_meta( $post->ID, '_cael_access_days', true );
-		$custom_days = ( '' !== $saved_days ) ? absint( $saved_days ) : absint( get_option( 'cael_extension_days', 90 ) );
+		$custom_days = absint( get_post_meta( $post->ID, '_cael_access_days', true ) );
+		// Migration fallback: read old _ldce_ key if new key not yet saved.
+		if ( ! $custom_days ) {
+			$custom_days = absint( get_post_meta( $post->ID, '_ldce_access_days', true ) );
+		}
+		// Never pre-fill 0: the field has min="1", and once the panel is
+		// hidden an invalid value would silently block the product from saving.
+		if ( ! $custom_days ) {
+			$custom_days = absint( get_option( 'cael_extension_days', 90 ) );
+		}
+		if ( ! $custom_days ) {
+			$custom_days = 90;
+		}
 
 		$courses = get_posts(
 			array(
@@ -194,7 +205,7 @@ class CAEL_Product_Settings {
 			'cael-product-settings',
 			CAEL_PLUGIN_URL . 'admin/js/product-settings.js',
 			array( 'jquery', 'woocommerce_admin' ),
-			CAEL_VERSION . '.2',
+			CAEL_VERSION,
 			true
 		);
 	}

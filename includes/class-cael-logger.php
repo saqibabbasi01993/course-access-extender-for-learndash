@@ -176,11 +176,13 @@ class CAEL_Logger {
 		if ( $f_search ) {
 			$clauses[] = $wpdb->prepare( 'message LIKE %s', '%' . $wpdb->esc_like( $f_search ) . '%' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		}
-		if ( $f_date_from ) {
-			$clauses[] = $wpdb->prepare( 'created_at >= %s', $f_date_from . ' 00:00:00' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// created_at is stored in UTC; the filter dates are in the site timezone.
+		// Invalid dates are ignored rather than breaking the query.
+		if ( $f_date_from && self::is_valid_date( $f_date_from ) ) {
+			$clauses[] = $wpdb->prepare( 'created_at >= %s', get_gmt_from_date( $f_date_from . ' 00:00:00' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		}
-		if ( $f_date_to ) {
-			$clauses[] = $wpdb->prepare( 'created_at <= %s', $f_date_to . ' 23:59:59' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		if ( $f_date_to && self::is_valid_date( $f_date_to ) ) {
+			$clauses[] = $wpdb->prepare( 'created_at <= %s', get_gmt_from_date( $f_date_to . ' 23:59:59' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		}
 
 		/*
@@ -205,6 +207,18 @@ class CAEL_Logger {
 			'items' => $items ? $items : array(),
 			'total' => $count,
 		);
+	}
+
+	/**
+	 * Check a YYYY-MM-DD string is a real calendar date.
+	 *
+	 * @since 1.1.6
+	 * @param string $date Date string.
+	 * @return bool
+	 */
+	private static function is_valid_date( $date ) {
+		$dt = DateTime::createFromFormat( '!Y-m-d', $date );
+		return $dt && $dt->format( 'Y-m-d' ) === $date;
 	}
 
 	/**
