@@ -2,9 +2,9 @@
 Contributors:      skfreelancers, saqibabbasi
 Tags:              learndash, course access, lms, permissions, woocommerce
 Requires at least: 6.0
-Tested up to:      7.1
+Tested up to:      7.0
 Requires PHP:      7.4
-Stable tag:        1.1.4
+Stable tag:        1.1.2
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,10 +62,6 @@ Your data is preserved. The plugin does not delete any data on deactivation. To 
 
 == Changelog ==
 
-= 1.1.4 =
-* Fixed: Purchasing a Course Extension after access had already expired granted double the days (e.g. 180 instead of 90) when the product was also linked to the course in LearnDash's WooCommerce settings. The student's pre-purchase expiry is now snapshotted before LearnDash re-enrolls them.
-* Fixed: Checkout extensions now use a true UTC timestamp for "now", so fresh grants are no longer shifted by the site's timezone offset.
-
 = 1.1.2 =
 * Renamed: Plugin renamed to "Course Access Extender for LearnDash" for WordPress.org trademark compliance.
 * Updated: All internal prefixes changed from ldce_ to cael_ throughout.
@@ -75,7 +71,7 @@ Your data is preserved. The plugin does not delete any data on deactivation. To 
 * Fixed: uninstall.php global variables correctly prefixed.
 * Fixed: load_plugin_textdomain() removed (auto-loaded since WP 4.6).
 * Added: index.php silence files in all subdirectories.
-* Updated: Tested up to WordPress 7.1.
+* Updated: Tested up to WordPress 6.9.
 
 = 1.1.0 =
 * Added Students tab with enrollment list, expiry management, and purchase history modal.

@@ -3,7 +3,7 @@
  * Plugin Name:       Course Access Extender for LearnDash
  * Plugin URI:        https://skfreelancers.com/
  * Description:       Extend course access functionality for LearnDash LMS. This is an independent plugin and is not affiliated with or endorsed by LearnDash.
- * Version:           1.1.4
+ * Version:           1.1.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            SKFreelancers
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CAEL_VERSION', '1.1.4' );
+define( 'CAEL_VERSION', '1.1.2' );
 define( 'CAEL_PLUGIN_FILE', __FILE__ );
 define( 'CAEL_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CAEL_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

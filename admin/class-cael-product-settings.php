@@ -44,9 +44,9 @@ class CAEL_Product_Settings {
 	 * @return array
 	 */
 	public function add_tab( $tabs ) {
-		$tabs['cael_course_extension'] = array(
+		$tabs['ldce_course_extension'] = array(
 			'label'    => __( 'Course Extension', 'course-access-extender-for-learndash' ),
-			'target'   => 'cael_course_extension_data',
+			'target'   => 'ldce_course_extension_data',
 			'class'    => array(),
 			'priority' => 75,
 		);
@@ -60,16 +60,7 @@ class CAEL_Product_Settings {
 		global $post;
 
 		$is_extension  = get_post_meta( $post->ID, '_cael_is_course_extension', true );
-		// Migration fallback: read old _ldce_ key if new key not yet saved.
-		if ( '' === $is_extension ) {
-			$is_extension = get_post_meta( $post->ID, '_ldce_is_course_extension', true );
-		}
-
 		$linked_course = absint( get_post_meta( $post->ID, '_cael_linked_course_id', true ) );
-		// Migration fallback: read old _ldce_ key if new key not yet saved.
-		if ( ! $linked_course ) {
-			$linked_course = absint( get_post_meta( $post->ID, '_ldce_linked_course_id', true ) );
-		}
 
 		$saved_days  = get_post_meta( $post->ID, '_cael_access_days', true );
 		$custom_days = ( '' !== $saved_days ) ? absint( $saved_days ) : absint( get_option( 'cael_extension_days', 90 ) );
@@ -84,7 +75,7 @@ class CAEL_Product_Settings {
 			)
 		);
 		?>
-		<div id="cael_course_extension_data" class="panel woocommerce_options_panel">
+		<div id="ldce_course_extension_data" class="panel woocommerce_options_panel">
 			<div class="options_group">
 
 				<?php
@@ -98,11 +89,11 @@ class CAEL_Product_Settings {
 				);
 				?>
 
-				<p class="form-field _cael_linked_course_id_field">
-					<label for="_cael_linked_course_id">
+				<p class="form-field _ldce_linked_course_id_field">
+					<label for="_ldce_linked_course_id">
 						<?php esc_html_e( 'Linked LearnDash Course', 'course-access-extender-for-learndash' ); ?>
 					</label>
-					<select id="_cael_linked_course_id" name="_cael_linked_course_id" class="select short">
+					<select id="_ldce_linked_course_id" name="_ldce_linked_course_id" class="select short">
 						<option value=""><?php esc_html_e( '— Select a Course —', 'course-access-extender-for-learndash' ); ?></option>
 						<?php foreach ( $courses as $course ) : ?>
 							<option value="<?php echo esc_attr( $course->ID ); ?>" <?php selected( $linked_course, $course->ID ); ?>>

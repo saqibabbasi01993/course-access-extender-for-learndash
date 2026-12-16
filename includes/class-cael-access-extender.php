@@ -43,15 +43,6 @@ class CAEL_Access_Extender {
 	 */
 	const ENROLLED_SINCE_META_PREFIX = '_cael_enrolled_since_';
 
-	/**
-	 * Order meta key: the student's access expiry captured BEFORE any plugin
-	 * (e.g. LearnDash's WooCommerce integration) re-enrolls them for this order.
-	 * Format: _cael_pre_purchase_expiry_{course_id}
-	 *
-	 * @since 1.1.4
-	 */
-	const PRE_PURCHASE_EXPIRY_META_PREFIX = '_cael_pre_purchase_expiry_';
-
 	/** @return CAEL_Access_Extender */
 	public static function get_instance() {
 		if ( null === self::$instance ) {
@@ -65,25 +56,6 @@ class CAEL_Access_Extender {
 
 		add_action( 'woocommerce_order_status_completed', array( $this, 'process_order' ), 20, 1 );
 		add_action( 'woocommerce_payment_complete', array( $this, 'maybe_process_on_payment' ), 20, 1 );
-
-		/*
-		 * Pre-purchase expiry snapshot (since 1.1.4).
-		 *
-		 * When the extension product is ALSO linked to the course under
-		 * General → "LearnDash Courses", LearnDash's WooCommerce integration
-		 * re-enrolls an expired student (access_from = now) at priority 10 on
-		 * the same status hooks — before process_order() runs at priority 20.
-		 * process_order() then saw a brand-new "active" 90 days and stacked
-		 * another 90 on top (180 total). We record the real expiry first, at
-		 * checkout and at priority 1 on each paid status, so the extension
-		 * logic knows what the student had before this order touched anything.
-		 */
-		add_action( 'woocommerce_checkout_order_processed', array( $this, 'snapshot_pre_purchase_expiry' ), 1, 1 );
-		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'snapshot_pre_purchase_expiry' ), 1, 1 );
-		add_action( 'woocommerce_order_status_on-hold', array( $this, 'snapshot_pre_purchase_expiry' ), 1, 1 );
-		add_action( 'woocommerce_order_status_processing', array( $this, 'snapshot_pre_purchase_expiry' ), 1, 1 );
-		add_action( 'woocommerce_order_status_completed', array( $this, 'snapshot_pre_purchase_expiry' ), 1, 1 );
-		add_action( 'woocommerce_payment_complete', array( $this, 'snapshot_pre_purchase_expiry' ), 1, 1 );
 		add_action( 'cael_cleanup_logs', array( $this, 'cleanup_logs' ) );
 		add_action( 'wp_ajax_cael_adjust_expiry', array( $this, 'ajax_adjust_expiry' ) );
 
@@ -229,7 +201,7 @@ class CAEL_Access_Extender {
 			return;
 		}
 
-		if ( $order->get_meta( '_cael_processed', true ) ) {
+		if ( $order->get_meta( '_ldce_processed', true ) ) {
 			return;
 		}
 
@@ -249,8 +221,7 @@ class CAEL_Access_Extender {
 				continue;
 			}
 
-			$linked_course_id = $this->get_linked_course_id( $product_id );
-
+			$linked_course_id = absint( get_post_meta( $product_id, '_cael_linked_course_id', true ) );
 			if ( ! $linked_course_id ) {
 				CAEL_Logger::log( $user_id, $order_id, $product_id, 'skipped', __( 'No linked course configured on product.', 'course-access-extender-for-learndash' ) );
 				continue;
@@ -265,88 +236,14 @@ class CAEL_Access_Extender {
 			$quantity    = max( 1, absint( $item->get_quantity() ) );
 			$days_to_add = $product_days * $quantity;
 
-			// Expiry as it was before this order (null if no snapshot was taken).
-			$snapshot_key        = self::PRE_PURCHASE_EXPIRY_META_PREFIX . $linked_course_id;
-			$pre_purchase_expiry = $order->meta_exists( $snapshot_key )
-				? absint( $order->get_meta( $snapshot_key, true ) )
-				: null;
-
-			$this->extend_course_access( $user_id, $linked_course_id, $days_to_add, $order_id, $product_id, $pre_purchase_expiry );
+			$this->extend_course_access( $user_id, $linked_course_id, $days_to_add, $order_id, $product_id );
 			$extended = true;
 		}
 
 		if ( $extended ) {
-			$order->update_meta_data( '_cael_processed', true );
+			$order->update_meta_data( '_ldce_processed', true );
 			$order->save();
 		}
-	}
-
-	/**
-	 * Record each linked course's expiry before this order changes anything.
-	 *
-	 * Runs at priority 1 so it fires ahead of LearnDash's WooCommerce
-	 * integration. Only the FIRST snapshot per course is kept, so later status
-	 * hooks (after LearnDash has already re-enrolled the student) cannot
-	 * overwrite the true pre-purchase value.
-	 *
-	 * @since 1.1.4
-	 * @param int|WC_Order $order_or_id Order ID or object (Store API passes the object).
-	 */
-	public function snapshot_pre_purchase_expiry( $order_or_id ) {
-		$order = $order_or_id instanceof WC_Order ? $order_or_id : wc_get_order( $order_or_id );
-		if ( ! $order instanceof WC_Order || $order->get_meta( '_cael_processed', true ) ) {
-			return;
-		}
-
-		$user_id = $order->get_user_id();
-		if ( ! $user_id ) {
-			return;
-		}
-
-		$changed = false;
-		foreach ( $order->get_items() as $item ) {
-			$product_id = $item->get_product_id();
-			if ( 'yes' !== get_post_meta( $product_id, '_cael_is_course_extension', true ) ) {
-				continue;
-			}
-
-			$course_id = $this->get_linked_course_id( $product_id );
-			$key       = self::PRE_PURCHASE_EXPIRY_META_PREFIX . $course_id;
-			if ( ! $course_id || $order->meta_exists( $key ) ) {
-				continue;
-			}
-
-			$expiry = $this->get_user_course_access_expiry( $user_id, $course_id );
-			// 0 = not enrolled. PHP_INT_MAX (lifetime) is stored as-is.
-			$order->update_meta_data( $key, $expiry ? (string) $expiry : '0' );
-			$changed = true;
-		}
-
-		if ( $changed ) {
-			$order->save();
-		}
-	}
-
-	/**
-	 * Resolve the LearnDash course linked to an extension product.
-	 *
-	 * @since 1.1.4
-	 * @param int $product_id Product ID.
-	 * @return int Course ID or 0.
-	 */
-	private function get_linked_course_id( $product_id ) {
-		$linked_course_id = absint( get_post_meta( $product_id, '_cael_linked_course_id', true ) );
-
-		// Migration fallback: support products saved under the old _ldce_ prefix before v1.1.2.
-		if ( ! $linked_course_id ) {
-			$linked_course_id = absint( get_post_meta( $product_id, '_ldce_linked_course_id', true ) );
-			if ( $linked_course_id ) {
-				// Migrate the value to the new key so future reads use the correct key.
-				update_post_meta( $product_id, '_cael_linked_course_id', $linked_course_id );
-			}
-		}
-
-		return $linked_course_id;
 	}
 
 	/**
@@ -378,31 +275,10 @@ class CAEL_Access_Extender {
 	 * @param int $days_to_add Days to add.
 	 * @param int $order_id    Order ID (for log).
 	 * @param int $product_id  Product ID (for log).
-	 * @param int|null $pre_purchase_expiry Expiry captured before the order was
-	 *                                      processed (null = no snapshot). Since 1.1.4.
 	 */
-	public function extend_course_access( $user_id, $course_id, $days_to_add, $order_id = 0, $product_id = 0, $pre_purchase_expiry = null ) {
-		// Real Unix timestamp — LearnDash and wp_date() both expect UTC, not
-		// the offset-shifted value from current_time( 'timestamp' ).
-		$now            = time();
+	public function extend_course_access( $user_id, $course_id, $days_to_add, $order_id = 0, $product_id = 0 ) {
+		$now            = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
 		$current_expiry = $this->get_user_course_access_expiry( $user_id, $course_id );
-
-		/*
-		 * If the snapshot shows the student had NO active access before this
-		 * order, any "active" expiry we read now was created by another plugin
-		 * re-enrolling them for this same order. Ignore it and grant fresh
-		 * access (now + days) instead of stacking on top of it.
-		 */
-		if ( null !== $pre_purchase_expiry ) {
-			$was_active_before = (
-				$pre_purchase_expiry &&
-				PHP_INT_MAX !== $pre_purchase_expiry &&
-				$pre_purchase_expiry > $now
-			);
-			if ( ! $was_active_before && PHP_INT_MAX !== $pre_purchase_expiry ) {
-				$current_expiry = $pre_purchase_expiry ? $pre_purchase_expiry : false;
-			}
-		}
 
 		$has_active_expiry = (
 			$current_expiry &&
