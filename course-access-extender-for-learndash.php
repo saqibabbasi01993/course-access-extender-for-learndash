@@ -3,7 +3,7 @@
  * Plugin Name:       Course Access Extender for LearnDash
  * Plugin URI:        https://skfreelancers.com/
  * Description:       Extend course access functionality for LearnDash LMS. This is an independent plugin and is not affiliated with or endorsed by LearnDash.
- * Version:           1.1.6
+ * Version:           1.2.2
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            SKFreelancers
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CAEL_VERSION', '1.1.6' );
+define( 'CAEL_VERSION', '1.2.2' );
 define( 'CAEL_PLUGIN_FILE', __FILE__ );
 define( 'CAEL_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CAEL_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -71,8 +71,12 @@ function cael_init() {
 	require_once CAEL_PLUGIN_DIR . 'includes/class-cael-access-extender.php';
 	require_once CAEL_PLUGIN_DIR . 'includes/class-cael-students.php';
 	require_once CAEL_PLUGIN_DIR . 'includes/class-cael-upgrade.php';
+	require_once CAEL_PLUGIN_DIR . 'includes/class-cael-reports.php';
+	require_once CAEL_PLUGIN_DIR . 'includes/class-cael-refunds.php';
 	require_once CAEL_PLUGIN_DIR . 'admin/class-cael-product-settings.php';
 	require_once CAEL_PLUGIN_DIR . 'admin/class-cael-admin.php';
+	require_once CAEL_PLUGIN_DIR . 'admin/class-cael-export.php';
+	require_once CAEL_PLUGIN_DIR . 'admin/class-cael-reports-page.php';
 
 	// Runs once per version: schema check, legacy data copy, settings repair.
 	// Hooked to init (priority 0) rather than run here, because it writes a
@@ -83,6 +87,9 @@ function cael_init() {
 	CAEL_Access_Extender::get_instance();
 	CAEL_Admin::get_instance();
 	CAEL_Product_Settings::get_instance();
+	CAEL_Export::get_instance();
+	CAEL_Reports::init();
+	CAEL_Refunds::init();
 }
 add_action( 'plugins_loaded', 'cael_init' );
 

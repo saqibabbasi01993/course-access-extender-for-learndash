@@ -36,6 +36,10 @@ if ( $cael_delete_data ) {
 		'cael_upgrade_lock',
 		'cael_settings_repaired_notice',
 		'cael_legacy_logs_migrated',
+		'cael_reports_cache_salt',
+		'cael_apply_on_processing',
+		'cael_reverse_on_refund',
+		'cael_guest_match_email',
 		// Pre-1.1.2 option names.
 		'ldce_extension_days',
 		'ldce_enable_logging',

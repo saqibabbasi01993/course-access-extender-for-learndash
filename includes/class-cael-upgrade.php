@@ -107,6 +107,11 @@ class CAEL_Upgrade {
 		}
 
 		foreach ( self::SETTINGS as $key => $default ) {
+			// B10 (since 1.2.1): a healthy current value always wins. Legacy
+			// values only fill in settings that are missing or were zeroed.
+			if ( ! $was_zeroed && false !== get_option( $key ) ) {
+				continue;
+			}
 			if ( isset( $legacy[ $key ] ) ) {
 				$value = $legacy[ $key ];
 			} elseif ( $was_zeroed ) {

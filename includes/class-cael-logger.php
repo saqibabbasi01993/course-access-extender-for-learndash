@@ -32,7 +32,7 @@ class CAEL_Logger {
 	/**
 	 * Create the log table on plugin activation.
 	 *
-	 * dbDelta() is the WordPress-sanctioned API for schema changes in activation.
+	 * The dbDelta() function is the WordPress-sanctioned API for schema changes in activation.
 	 */
 	public static function create_table() {
 		global $wpdb;
@@ -40,21 +40,28 @@ class CAEL_Logger {
 		$table_name      = $wpdb->prefix . self::TABLE_NAME;
 		$charset_collate = $wpdb->get_charset_collate();
 
-		$sql = "CREATE TABLE IF NOT EXISTS {$table_name} (
-			id           BIGINT(20)   UNSIGNED NOT NULL AUTO_INCREMENT,
-			user_id      BIGINT(20)   UNSIGNED NOT NULL DEFAULT 0,
-			order_id     BIGINT(20)   UNSIGNED NOT NULL DEFAULT 0,
-			product_id   BIGINT(20)   UNSIGNED NOT NULL DEFAULT 0,
-			course_id    BIGINT(20)   UNSIGNED NOT NULL DEFAULT 0,
-			action       VARCHAR(20)  NOT NULL DEFAULT '',
-			message      TEXT         NOT NULL,
-			created_at   DATETIME     NOT NULL DEFAULT '0000-00-00 00:00:00',
-			PRIMARY KEY  (id),
-			KEY user_id   (user_id),
-			KEY order_id  (order_id),
-			KEY course_id (course_id),
-			KEY created_at (created_at)
-		) {$charset_collate};";
+		/*
+		 * B9 (since 1.2.1): plain "CREATE TABLE" with one space between each
+		 * name and definition, the format dbDelta() parses. With "IF NOT
+		 * EXISTS" dbDelta could not read the table name, so it never added
+		 * missing columns or keys to an existing table. dbDelta only adds;
+		 * it never drops a column or index.
+		 */
+		$sql = "CREATE TABLE {$table_name} (
+id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+order_id bigint(20) unsigned NOT NULL DEFAULT 0,
+product_id bigint(20) unsigned NOT NULL DEFAULT 0,
+course_id bigint(20) unsigned NOT NULL DEFAULT 0,
+action varchar(20) NOT NULL DEFAULT '',
+message text NOT NULL,
+created_at datetime NOT NULL DEFAULT '0000-00-00 00:00:00',
+PRIMARY KEY  (id),
+KEY user_id (user_id),
+KEY order_id (order_id),
+KEY course_id (course_id),
+KEY created_at (created_at)
+) {$charset_collate};";
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( $sql );
@@ -106,6 +113,8 @@ class CAEL_Logger {
 	 * Caching omitted: audit log must always show live DB state.
 	 *
 	 * @param array $args {
+	 *     Optional. Query arguments.
+	 *
 	 *     @type int    $user_id   Filter by user ID.
 	 *     @type int    $order_id  Filter by order ID.
 	 *     @type int    $course_id Filter by course ID.
@@ -137,15 +146,15 @@ class CAEL_Logger {
 		);
 
 		// Sanitize every filter value immediately.
-		$f_user_id    = absint( $args['user_id'] );
-		$f_order_id   = absint( $args['order_id'] );
-		$f_course_id  = absint( $args['course_id'] );
-		$f_action     = sanitize_key( $args['action'] );
-		$f_search     = sanitize_text_field( $args['search'] );
-		$f_date_from  = sanitize_text_field( $args['date_from'] );
-		$f_date_to    = sanitize_text_field( $args['date_to'] );
-		$per_page     = absint( $args['per_page'] );
-		$offset       = ( absint( $args['paged'] ) - 1 ) * $per_page;
+		$f_user_id   = absint( $args['user_id'] );
+		$f_order_id  = absint( $args['order_id'] );
+		$f_course_id = absint( $args['course_id'] );
+		$f_action    = sanitize_key( $args['action'] );
+		$f_search    = sanitize_text_field( $args['search'] );
+		$f_date_from = sanitize_text_field( $args['date_from'] );
+		$f_date_to   = sanitize_text_field( $args['date_to'] );
+		$per_page    = absint( $args['per_page'] );
+		$offset      = ( absint( $args['paged'] ) - 1 ) * $per_page;
 
 		/*
 		 * Build WHERE clause fragments.

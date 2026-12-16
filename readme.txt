@@ -4,7 +4,7 @@ Tags:              learndash, course access, lms, permissions, woocommerce
 Requires at least: 6.0
 Tested up to:      7.1
 Requires PHP:      7.4
-Stable tag:        1.1.6
+Stable tag:        1.2.2
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,19 @@ The **Students** tab under WooCommerce > Course Access Extender shows every enro
 * Sort by student name or expiry date.
 * **Change any student's expiry date** right from the table using a date picker.
 * **Open a student's purchase history** in a popup to see all their course orders, including dates, products, quantities, totals, and order status.
+
+= Reports and CSV export =
+
+* **Export to CSV** from the Students tab. The file holds every student that matches your filters (all pages), with enrollment date, expiry, days left, status and their extension purchases.
+* A **Reports** tab shows who has access now, who expires in the next 7 and 30 days, extension orders and revenue for any date range, renewals versus re-activations, a 12-month trend, a per-course summary and the students expiring soon.
+* Export the sales, the course summary and the expiring list to CSV.
+
+= Refunds, guests and variations =
+
+* Optional: take back exactly the days an order added when it is refunded or cancelled (partial refunds by quantity).
+* Optional: add the days as soon as an order is Processing.
+* Optional: match guest orders to an existing account by billing email.
+* Variable products can set different Access Days per variation.
 
 = Activity log =
 
@@ -72,7 +85,47 @@ Yes. Each extension product has its own Access Days setting, so you can sell 30-
 
 Nothing is deleted. Your settings and activity log stay in place when you deactivate or update the plugin. If you want everything removed when you delete the plugin, turn on "Delete Data on Uninstall" in the Settings tab first.
 
+== Screenshots ==
+
+1. Students tab: every enrolled student with enrollment date, access expiry, days left and status. Filter by course, status, expiry or enrollment date, sort, and export the list to CSV.
+2. Purchase history: open any student's course and extension orders in one click.
+3. Change a student's expiry date right from the table. The row updates instantly and the change is logged.
+4. Reports: who has access now, who expires soon, extension sales for any date range (after refunds) and a 12-month trend.
+5. Reports: per-course summary and the students expiring in the next 30 days, each exportable to CSV.
+6. Activity Log: every extension, new access, refund reversal and admin change, with filters.
+7. Settings, including the optional order rules (apply on Processing, take back days on refund, match guest orders).
+8. Turn any WooCommerce product into a Course Extension: choose the LearnDash course and the days it adds.
+9. Variable products: give each variation its own number of days.
+
 == Changelog ==
+
+= 1.2.2 =
+* Fixed: Changing an expiry date on the Students tab after a student bought an extension no longer saves the moved date as the student's enrollment date.
+* Fixed: Reports revenue now subtracts refunds made by amount only (the usual "Refund" button without line quantities). Fully refunded orders count as 0, and partial amount refunds are shared across the order's lines by value.
+
+= 1.2.1 =
+* Fixed: Purchase history now shows course products linked through LearnDash's WooCommerce integration ("Main Course" rows were missing).
+* Fixed: Buying an extension for a course with no access expiry no longer changes the student's enrollment date. The student keeps unlimited access and the log says so.
+* Fixed: Courses whose "Course access expiration" is off in LearnDash are now treated as no-expiry everywhere, matching LearnDash.
+* Fixed: "Enrolled Since" on the Students tab, in filters and in exports keeps the original enrollment date after a checkout extension.
+* Fixed: LearnDash enrolling a buyer at checkout no longer creates a false "Profile updated" log entry or resets the enrollment date.
+* Fixed: An order can no longer be extended twice when two requests arrive at the same moment.
+* Fixed: The log table update routine can now add new columns in future versions.
+* Fixed: The one-time settings migration no longer replaces current settings with old values.
+* Fixed: Expiry dates can no longer be set on courses without an expiry (the date would not be enforced).
+* Fixed: Clearing the activity log no longer repeats when the page is refreshed.
+* Fixed: Shop Managers can now save the Settings tab.
+* Improved: The Students tab and Reports load much faster with many students.
+* Added (off by default): "Apply on Processing", "Take Back Days on Refund" and "Match Guest Orders by Email" under Settings > Orders.
+* Added: Access Days per variation for variable extension products.
+* No existing data is deleted or changed by this update.
+
+= 1.2.0 =
+* Added: "Export to CSV" on the Students tab. It exports every student matching the current filters, including extension purchases per student.
+* Added: Reports tab with access status cards, extension sales for a date range (after refunds), renewal versus re-activation split, a 12-month trend, a per-course table and the students expiring in the next 30 days.
+* Added: CSV exports for extension sales, the course summary and the expiring list.
+* Security: exports need the Manage WooCommerce capability and a valid link, and spreadsheet formulas in names are exported as plain text.
+* No existing data or settings are changed. Report numbers are cached for 5 minutes and refresh after each extension.
 
 = 1.1.6 =
 * Fixed: Saving the Settings tab did not save your values. It also reset every setting to 0, which turned off logging and could make an extension add 0 days. Settings now save correctly.

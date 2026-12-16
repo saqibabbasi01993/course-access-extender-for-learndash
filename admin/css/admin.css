@@ -259,3 +259,96 @@ body.ldce-modal-open { overflow: hidden; }
 
 /* Settings repaired by the 1.1.6 upgrade */
 .ldce-badge--settings_repaired { background: #fef3c7; color: #92400e; }
+
+/* ── 1.2.0: Students export bar ── */
+.cael-results-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin: 8px 0;
+}
+.cael-results-bar .ldce-results-count { margin: 0; }
+
+/* ── 1.2.0: Reports tab ── */
+.cael-report-heading {
+	margin: 28px 0 10px;
+	font-size: 15px;
+}
+.cael-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: 12px;
+}
+.cael-card {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-left: 4px solid #8c8f94;
+	border-radius: 4px;
+	padding: 12px 14px;
+}
+.cael-card--good { border-left-color: #00a32a; }
+.cael-card--warn { border-left-color: #dba617; }
+.cael-card--bad  { border-left-color: #d63638; }
+.cael-card__label {
+	font-size: 12px;
+	color: #50575e;
+	text-transform: uppercase;
+	letter-spacing: .03em;
+}
+.cael-card__value {
+	font-size: 24px;
+	font-weight: 600;
+	line-height: 1.3;
+	margin-top: 4px;
+	color: #1d2327;
+}
+.cael-card__note {
+	font-size: 12px;
+	color: #646970;
+	margin-top: 2px;
+}
+
+.cael-trend {
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	gap: 8px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 14px;
+}
+.cael-trend__col { text-align: center; min-width: 0; }
+.cael-trend__value {
+	font-size: 11px;
+	color: #50575e;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.cael-trend__track {
+	height: 140px;
+	display: flex;
+	align-items: flex-end;
+	justify-content: center;
+	border-bottom: 1px solid #c3c4c7;
+	margin: 4px 0;
+}
+.cael-trend__bar {
+	width: 70%;
+	background: #2271b1;
+	border-radius: 3px 3px 0 0;
+}
+.cael-trend__label { font-size: 11px; color: #1d2327; }
+.cael-trend__orders { font-size: 11px; color: #646970; }
+
+.cael-report-table .num { text-align: right; }
+
+@media (max-width: 782px) {
+	.cael-trend { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* 1.2.1: new log actions */
+.ldce-badge--reversed { background: #fde2e2; color: #9b1c1c; }
+.ldce-badge--guest_matched { background: #e0f2fe; color: #0369a1; }

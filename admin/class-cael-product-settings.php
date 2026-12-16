@@ -19,10 +19,18 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class CAEL_Product_Settings {
 
-	/** @var CAEL_Product_Settings|null */
+	/**
+	 * Single instance.
+	 *
+	 * @var CAEL_Product_Settings|null
+	 */
 	private static $instance = null;
 
-	/** @return CAEL_Product_Settings */
+	/**
+	 * Get the single instance.
+	 *
+	 * @return CAEL_Product_Settings
+	 */
 	public static function get_instance() {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
@@ -30,11 +38,67 @@ class CAEL_Product_Settings {
 		return self::$instance;
 	}
 
+	/**
+	 * Register hooks.
+	 */
 	private function __construct() {
 		add_filter( 'woocommerce_product_data_tabs', array( $this, 'add_tab' ) );
 		add_action( 'woocommerce_product_data_panels', array( $this, 'render_panel' ) );
 		add_action( 'woocommerce_process_product_meta', array( $this, 'save_meta' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_product_assets' ) );
+
+		// B14 (since 1.2.1): per-variation Access Days.
+		add_action( 'woocommerce_product_after_variable_attributes', array( $this, 'render_variation_field' ), 10, 3 );
+		add_action( 'woocommerce_save_product_variation', array( $this, 'save_variation_field' ), 10, 2 );
+	}
+
+	/**
+	 * Access Days field on each variation (empty = use the product's days).
+	 *
+	 * @since 1.2.1
+	 * @param int     $loop           Variation index.
+	 * @param array   $variation_data Variation data (unused).
+	 * @param WP_Post $variation      Variation post.
+	 */
+	public function render_variation_field( $loop, $variation_data, $variation ) {
+		$value = absint( get_post_meta( $variation->ID, '_cael_access_days', true ) );
+		woocommerce_wp_text_input(
+			array(
+				'id'                => '_cael_variation_access_days_' . absint( $loop ),
+				'name'              => '_cael_variation_access_days[' . absint( $loop ) . ']',
+				'label'             => __( 'Course Extension: Access Days', 'course-access-extender-for-learndash' ),
+				'description'       => __( 'Days of access per unit for this variation. Leave empty to use the days set on the product\'s Course Extension tab.', 'course-access-extender-for-learndash' ),
+				'desc_tip'          => true,
+				'type'              => 'number',
+				'value'             => $value ? $value : '',
+				'wrapper_class'     => 'form-row form-row-full',
+				'custom_attributes' => array(
+					'min'  => '1',
+					'max'  => '3650',
+					'step' => '1',
+				),
+			)
+		);
+	}
+
+	/**
+	 * Save a variation's Access Days.
+	 *
+	 * WooCommerce checks its own nonce before this action runs.
+	 *
+	 * @since 1.2.1
+	 * @param int $variation_id Variation ID.
+	 * @param int $loop         Variation index.
+	 */
+	public function save_variation_field( $variation_id, $loop ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by WooCommerce before woocommerce_save_product_variation.
+		$raw  = isset( $_POST['_cael_variation_access_days'][ $loop ] ) ? sanitize_text_field( wp_unslash( $_POST['_cael_variation_access_days'][ $loop ] ) ) : '';
+		$days = min( 3650, absint( $raw ) );
+		if ( $days ) {
+			update_post_meta( $variation_id, '_cael_access_days', $days );
+		} else {
+			delete_post_meta( $variation_id, '_cael_access_days' );
+		}
 	}
 
 	/**
@@ -59,7 +123,7 @@ class CAEL_Product_Settings {
 	public function render_panel() {
 		global $post;
 
-		$is_extension  = get_post_meta( $post->ID, '_cael_is_course_extension', true );
+		$is_extension = get_post_meta( $post->ID, '_cael_is_course_extension', true );
 		// Migration fallback: read old _ldce_ key if new key not yet saved.
 		if ( '' === $is_extension ) {
 			$is_extension = get_post_meta( $post->ID, '_ldce_is_course_extension', true );
