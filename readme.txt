@@ -2,9 +2,9 @@
 Contributors:      skfreelancers, saqibabbasi
 Tags:              learndash, course access, lms, permissions, woocommerce
 Requires at least: 6.0
-Tested up to:      7.1
+Tested up to:      7.2
 Requires PHP:      7.4
-Stable tag:        1.2.2
+Stable tag:        1.2.3
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -99,11 +99,16 @@ Nothing is deleted. Your settings and activity log stay in place when you deacti
 
 == Changelog ==
 
-= 1.2.2 =
+= 1.2.3 (December 11, 2026) =
+* Updated: Tested up to WordPress 7.2.
+* Changed: Changelog entries now show their release date.
+* No plugin behaviour, data or settings are changed by this update.
+
+= 1.2.2 (November 25, 2026) =
 * Fixed: Changing an expiry date on the Students tab after a student bought an extension no longer saves the moved date as the student's enrollment date.
 * Fixed: Reports revenue now subtracts refunds made by amount only (the usual "Refund" button without line quantities). Fully refunded orders count as 0, and partial amount refunds are shared across the order's lines by value.
 
-= 1.2.1 =
+= 1.2.1 (November 25, 2026) =
 * Fixed: Purchase history now shows course products linked through LearnDash's WooCommerce integration ("Main Course" rows were missing).
 * Fixed: Buying an extension for a course with no access expiry no longer changes the student's enrollment date. The student keeps unlimited access and the log says so.
 * Fixed: Courses whose "Course access expiration" is off in LearnDash are now treated as no-expiry everywhere, matching LearnDash.
@@ -120,7 +125,7 @@ Nothing is deleted. Your settings and activity log stay in place when you deacti
 * Added: Access Days per variation for variable extension products.
 * No existing data is deleted or changed by this update.
 
-= 1.2.0 =
+= 1.2.0 (November 25, 2026) =
 * Added: "Export to CSV" on the Students tab. It exports every student matching the current filters, including extension purchases per student.
 * Added: Reports tab with access status cards, extension sales for a date range (after refunds), renewal versus re-activation split, a 12-month trend, a per-course table and the students expiring in the next 30 days.
 * Added: CSV exports for extension sales, the course summary and the expiring list.
