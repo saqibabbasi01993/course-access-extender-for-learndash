@@ -201,7 +201,7 @@ class CAEL_Access_Extender {
 			return;
 		}
 
-		if ( $order->get_meta( '_ldce_processed', true ) ) {
+		if ( $order->get_meta( '_cael_processed', true ) ) {
 			return;
 		}
 
@@ -222,6 +222,16 @@ class CAEL_Access_Extender {
 			}
 
 			$linked_course_id = absint( get_post_meta( $product_id, '_cael_linked_course_id', true ) );
+
+			// Migration fallback: support products saved under the old _ldce_ prefix before v1.1.2.
+			if ( ! $linked_course_id ) {
+				$linked_course_id = absint( get_post_meta( $product_id, '_ldce_linked_course_id', true ) );
+				if ( $linked_course_id ) {
+					// Migrate the value to the new key so future reads use the correct key.
+					update_post_meta( $product_id, '_cael_linked_course_id', $linked_course_id );
+				}
+			}
+
 			if ( ! $linked_course_id ) {
 				CAEL_Logger::log( $user_id, $order_id, $product_id, 'skipped', __( 'No linked course configured on product.', 'course-access-extender-for-learndash' ) );
 				continue;
@@ -241,7 +251,7 @@ class CAEL_Access_Extender {
 		}
 
 		if ( $extended ) {
-			$order->update_meta_data( '_ldce_processed', true );
+			$order->update_meta_data( '_cael_processed', true );
 			$order->save();
 		}
 	}
